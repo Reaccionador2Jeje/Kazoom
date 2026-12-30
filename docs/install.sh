@@ -19,9 +19,11 @@ resolve() {
 case "$cmd" in
  install)
  resolve
- if [ "$v" = 0.3.0-dev ]; then
+ if [ "$v" = 0.3.0-dev ] || [ "$v" = 0.4.0-dev ]; then
+ snapshot=5ee2f5f417eb3aa6ef85e5be113bafb77a7a6b30
+ if [ "$v" = 0.4.0-dev ]; then snapshot=4331d141ab06744201de429cbb4e71cfdc252dd0; fi
  tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
- curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/Kazoom/5ee2f5f417eb3aa6ef85e5be113bafb77a7a6b30/main.mgo -o "$tmp/main.mgo"
+ curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/Kazoom/$snapshot/main.mgo -o "$tmp/main.mgo"
  mkdir -p "$root/versions/$v"
  cp "$tmp/main.mgo" "$root/versions/$v/main.mgo"
  echo "$v" > "$root/current"
