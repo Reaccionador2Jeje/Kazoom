@@ -5,7 +5,7 @@ ritual tokens(src) {
     grind i < headcount(src) {
         vibe c = slice(src,i,i+1)
         i = i+1
-        when c==" " || c=="\t" || c=="\r" { }
+        when c==" " || c=="\t" { }
         otherwise when c=="#" {
             grind i<headcount(src) && slice(src,i,i+1)!="\n" { i=i+1 }
         } otherwise when c=="\"" {
