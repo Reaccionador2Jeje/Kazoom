@@ -86,6 +86,29 @@ when kzbranch2 == 0 && (t.kind=="num" || t.kind=="str") {
 kzbranch2 = 1
  emit(p,"CONST",t.value) 
 }
+when kzbranch2 == 0 && (t.value=="{") {
+    kzbranch2=1
+    vibe count=0
+    when peek(p)!="}" {
+        vibe key=take(p)
+        when key.kind!="id" && key.kind!="str" { throw("Expected dictionary key") }
+        emit(p,"CONST",key.value)
+        expect(p,":")
+        expr(p,1)
+        count=count+1
+        grind peek(p)=="," {
+            take(p)
+            key=take(p)
+            when key.kind!="id" && key.kind!="str" { throw("Expected dictionary key") }
+            emit(p,"CONST",key.value)
+            expect(p,":")
+            expr(p,1)
+            count=count+1
+        }
+    }
+    expect(p,"}")
+    emit(p,"MAP",count)
+}
 when kzbranch2 == 0 && (t.value=="[") {
     kzbranch2=1
     vibe count=0
@@ -147,7 +170,11 @@ kzbranch2 = 1
  throw("Expected expression") 
 }
 
-    grind peek(p)=="[" { take(p); expr(p,1); expect(p,"]"); emit(p,"INDEX",0) }
+    grind peek(p)=="[" || peek(p)=="." {
+        vibe access=take(p)
+        when access.value=="[" { expr(p,1); expect(p,"]"); emit(p,"INDEX",0) }
+        when access.value=="." { vibe field=take(p); emit(p,"CONST",field.value); emit(p,"INDEX",0) }
+    }
     grind precedence(peek(p))>=min {
         vibe op=take(p).value
         expr(p,precedence(op)+1)
@@ -374,11 +401,25 @@ when kzbranch6 == 0 && (ins.op=="LIST") {
     vm.stack=slice(vm.stack,0,start)
     push(vm.stack,items)
 }
+when kzbranch6 == 0 && (ins.op=="MAP") {
+    kzbranch6=1
+    vibe start=headcount(vm.stack)-ins.arg*2
+    when start<0 { throw("Invalid dictionary operands") }
+    vibe obj={}
+    vibe j=start
+    grind j<headcount(vm.stack) {
+        obj[vm.stack[j]]=vm.stack[j+1]
+        j=j+2
+    }
+    vm.stack=slice(vm.stack,0,start)
+    push(vm.stack,obj)
+}
 when kzbranch6 == 0 && (ins.op=="INDEX") {
     kzbranch6=1
     vibe idx=pop_value(vm)
     vibe items=pop_value(vm)
-    when idx<0 || idx>=headcount(items) { throw("Index out of bounds") }
+    when whatkind(idx)=="string" { when !contains(keys(items),idx) { throw("Unknown dictionary key: "+idx) } }
+    when whatkind(idx)!="string" { when idx<0 || idx>=headcount(items) { throw("Index out of bounds") } }
     push(vm.stack,items[idx])
 }
 when kzbranch6 == 0 && (ins.op=="CONST") {
@@ -441,6 +482,7 @@ kzbranch6 = 1
 }
 ritual self_test() {
     vibe cases=[
+        {name:"dictionary",src:"thing hero = {name: \"Enigma\", energy: 500}\nkaboom hero.energy",expected:[500]},
         {name:"lists",src:"squad heroes = [10,20,30]\nkaboom heroes[1]",expected:[20]},
         {name:"literal",src:"kaboom 7",expected:[7]},
         {name:"arithmetic",src:"kaboom 2+3*4",expected:[14]},
