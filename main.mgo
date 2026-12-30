@@ -63,7 +63,7 @@ ritual take(p) {
     drop t
 }
 ritual expect(p,s) {
-    when peek(p)!=s { throw("Expected "+s+" at token "+str(p.pos)) }
+    when peek(p)!=s { throw("Expected "+s+" at token "+json_stringify(p.pos)) }
     drop take(p)
 }
 ritual emit(p,op,arg) {
@@ -251,7 +251,7 @@ kzbranch4 = 1
 when kzbranch4 == 0 && (t.value=="repeat") {
 kzbranch4 = 1
 
-        vibe name="@loop"+str(headcount(p.code))
+        vibe name="@loop"+json_stringify(headcount(p.code))
         expr(p,1)
         emit(p,"STORE",name)
         vibe start=headcount(p.code)
