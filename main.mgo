@@ -1,4 +1,4 @@
-# Kazoom 0.3.0-dev — compiler and stack VM
+# Kazoom 0.4.0-dev — compiler and stack VM
 ritual tokens(src) {
     vibe out = []
     vibe i = 0
@@ -86,6 +86,17 @@ when kzbranch2 == 0 && (t.kind=="num" || t.kind=="str") {
 kzbranch2 = 1
  emit(p,"CONST",t.value) 
 }
+when kzbranch2 == 0 && (t.value=="[") {
+    kzbranch2=1
+    vibe count=0
+    when peek(p)!="]" {
+        expr(p,1)
+        count=count+1
+        grind peek(p)=="," { take(p); expr(p,1); count=count+1 }
+    }
+    expect(p,"]")
+    emit(p,"LIST",count)
+}
 when kzbranch2 == 0 && (t.value=="(") {
 kzbranch2 = 1
  expr(p,1); expect(p,")") 
@@ -136,6 +147,7 @@ kzbranch2 = 1
  throw("Expected expression") 
 }
 
+    grind peek(p)=="[" { take(p); expr(p,1); expect(p,"]"); emit(p,"INDEX",0) }
     grind precedence(peek(p))>=min {
         vibe op=take(p).value
         expr(p,precedence(op)+1)
@@ -188,7 +200,7 @@ kzbranch4 = 1
         emit(p,"RET",0)
     
 }
-when kzbranch4 == 0 && (t.value=="energy" || t.value=="thing") {
+when kzbranch4 == 0 && (t.value=="energy" || t.value=="thing" || t.value=="squad") {
 kzbranch4 = 1
 
         vibe name=take(p)
@@ -354,6 +366,21 @@ kzbranch6 = 1
             push(vm.stack,value)
         
 }
+when kzbranch6 == 0 && (ins.op=="LIST") {
+    kzbranch6=1
+    vibe start=headcount(vm.stack)-ins.arg
+    when start<0 { throw("Invalid list operands") }
+    vibe items=slice(vm.stack,start,headcount(vm.stack))
+    vm.stack=slice(vm.stack,0,start)
+    push(vm.stack,items)
+}
+when kzbranch6 == 0 && (ins.op=="INDEX") {
+    kzbranch6=1
+    vibe idx=pop_value(vm)
+    vibe items=pop_value(vm)
+    when idx<0 || idx>=headcount(items) { throw("Index out of bounds") }
+    push(vm.stack,items[idx])
+}
 when kzbranch6 == 0 && (ins.op=="CONST") {
 kzbranch6 = 1
  push(vm.stack,ins.arg) 
@@ -414,6 +441,7 @@ kzbranch6 = 1
 }
 ritual self_test() {
     vibe cases=[
+        {name:"lists",src:"squad heroes = [10,20,30]\nkaboom heroes[1]",expected:[20]},
         {name:"literal",src:"kaboom 7",expected:[7]},
         {name:"arithmetic",src:"kaboom 2+3*4",expected:[14]},
         {name:"variables",src:"energy x = 2\nkaboom x",expected:[2]},
@@ -437,8 +465,8 @@ ritual self_test() {
     drop 1
 }
 ritual main(a) {
-    when headcount(a)==0 { drop "Kazoom 0.3.0-dev: run FILE | compile FILE OUTPUT | exec FILE | check FILE | disasm FILE | version | test" }
-    when a[0]=="version" || a[0]=="--version" { drop "Kazoom 0.3.0-dev" }
+    when headcount(a)==0 { drop "Kazoom 0.4.0-dev: run FILE | compile FILE OUTPUT | exec FILE | check FILE | disasm FILE | version | test" }
+    when a[0]=="version" || a[0]=="--version" { drop "Kazoom 0.4.0-dev" }
     when a[0]=="test" { when !self_test() { throw("Tests failed") }; drop "Tests passed" }
     when headcount(a)<2 { throw("Missing input file") }
     when a[0]=="compile" {
