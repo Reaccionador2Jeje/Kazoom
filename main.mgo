@@ -1,0 +1,197 @@
+# Kazoom 0.1.0-dev — compiler and stack VM
+ritual tokens(src) {
+    vibe out = []
+    vibe i = 0
+    grind i < headcount(src) {
+        vibe c = slice(src,i,i+1)
+        i = i+1
+        when c==" " || c=="\t" || c=="\r" { }
+        otherwise when c=="#" {
+            grind i<headcount(src) && slice(src,i,i+1)!="\n" { i=i+1 }
+        } otherwise when c=="\"" {
+            vibe start=i
+            grind i<headcount(src) && slice(src,i,i+1)!="\"" { i=i+1 }
+            when i==headcount(src) { throw("Unterminated string") }
+            push(out,{kind:"str",value:slice(src,start,i)})
+            i=i+1
+        } otherwise when contains("0123456789",c) {
+            vibe start=i-1
+            grind i<headcount(src) && contains("0123456789",slice(src,i,i+1)) { i=i+1 }
+            push(out,{kind:"num",value:json_parse(slice(src,start,i))})
+        } otherwise when contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_",c) {
+            vibe start=i-1
+            grind i<headcount(src) && contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789",slice(src,i,i+1)) { i=i+1 }
+            push(out,{kind:"id",value:slice(src,start,i)})
+        } otherwise {
+            vibe op=c
+            when i<headcount(src) && contains(["==","!=","<=",">="],c+slice(src,i,i+1)) { op=c+slice(src,i,i+1); i=i+1 }
+            push(out,{kind:"op",value:op})
+        }
+    }
+    push(out,{kind:"eof",value:"<eof>"})
+    drop out
+}
+ritual peek(p) { drop p.tokens[p.pos].value }
+ritual take(p) {
+    vibe t=p.tokens[p.pos]
+    when t.kind=="eof" { throw("Unexpected end of source") }
+    p.pos=p.pos+1
+    drop t
+}
+ritual expect(p,s) {
+    when peek(p)!=s { throw("Expected "+s+" at token "+str(p.pos)) }
+    drop take(p)
+}
+ritual emit(p,op,arg) {
+    vibe n=headcount(p.code)
+    push(p.code,{op:op,arg:arg})
+    drop n
+}
+ritual precedence(op) {
+    when contains(["==","!=","<",">","<=",">="],op) { drop 1 }
+    when contains(["+","-"],op) { drop 2 }
+    when contains(["*","/","%"],op) { drop 3 }
+    drop 0
+}
+ritual expr(p,min) {
+    vibe t=take(p)
+    when t.kind=="num" || t.kind=="str" { emit(p,"CONST",t.value) }
+    otherwise when t.value=="(" { expr(p,1); expect(p,")") }
+    otherwise when t.value=="-" { expr(p,4); emit(p,"NEG",0) }
+    otherwise when t.kind=="id" { emit(p,"LOAD",t.value) }
+    otherwise { throw("Expected expression") }
+    grind precedence(peek(p))>=min {
+        vibe op=take(p).value
+        expr(p,precedence(op)+1)
+        emit(p,"BIN",op)
+    }
+}
+ritual separators(p) {
+    grind peek(p)=="\n" || peek(p)==";" { take(p) }
+}
+ritual block(p) {
+    expect(p,"{")
+    separators(p)
+    grind peek(p)!="}" { statement(p); separators(p) }
+    expect(p,"}")
+}
+ritual statement(p) {
+    vibe t=take(p)
+    when t.value=="energy" || t.value=="thing" {
+        vibe name=take(p)
+        when name.kind!="id" { throw("Expected variable name") }
+        expect(p,"=")
+        expr(p,1)
+        emit(p,"STORE",name.value)
+    } otherwise when t.value=="kaboom" {
+        expr(p,1)
+        emit(p,"PRINT",0)
+    } otherwise when t.value=="when" {
+        expr(p,1)
+        vibe jump=emit(p,"JZ",0)
+        block(p)
+        separators(p)
+        when peek(p)=="otherwise" {
+            take(p)
+            vibe end=emit(p,"JMP",0)
+            p.code[jump].arg=headcount(p.code)
+            block(p)
+            p.code[end].arg=headcount(p.code)
+        } otherwise { p.code[jump].arg=headcount(p.code) }
+    } otherwise when t.value=="repeat" {
+        vibe name="@loop"+str(headcount(p.code))
+        expr(p,1)
+        emit(p,"STORE",name)
+        vibe start=headcount(p.code)
+        emit(p,"LOAD",name)
+        emit(p,"CONST",0)
+        emit(p,"BIN",">")
+        vibe end=emit(p,"JZ",0)
+        block(p)
+        emit(p,"LOAD",name)
+        emit(p,"CONST",1)
+        emit(p,"BIN","-")
+        emit(p,"STORE",name)
+        emit(p,"JMP",start)
+        p.code[end].arg=headcount(p.code)
+    } otherwise when t.kind=="id" {
+        expect(p,"=")
+        expr(p,1)
+        emit(p,"STORE",t.value)
+    } otherwise { throw("Unknown statement") }
+}
+ritual compile(src) {
+    vibe p={tokens:tokens(src),pos:0,code:[]}
+    separators(p)
+    grind peek(p)!="<eof>" { statement(p); separators(p) }
+    emit(p,"HALT",0)
+    drop {format:"KZB1",code:p.code}
+}
+ritual binary(op,a,b) {
+    when op=="+" { drop a+b }
+    when op=="-" { drop a-b }
+    when op=="*" { drop a*b }
+    when op=="/" { when b==0 { throw("Division by zero") }; drop a/b }
+    when op=="%" { when b==0 { throw("Division by zero") }; drop a%b }
+    when op=="==" { drop a==b }
+    when op=="!=" { drop a!=b }
+    when op=="<" { drop a<b }
+    when op==">" { drop a>b }
+    when op=="<=" { drop a<=b }
+    when op==">=" { drop a>=b }
+    throw("Unknown operator")
+}
+ritual pop_value(vm) {
+    when headcount(vm.stack)==0 { throw("Stack underflow") }
+    vibe n=headcount(vm.stack)-1
+    vibe v=vm.stack[n]
+    vm.stack=slice(vm.stack,0,n)
+    drop v
+}
+ritual execute(program) {
+    when program.format!="KZB1" { throw("Invalid bytecode format") }
+    vibe vm={stack:[],vars:{},pc:0,output:[],steps:0}
+    grind vm.pc>=0 && vm.pc<headcount(program.code) {
+        vm.steps=vm.steps+1
+        when vm.steps>1000000 { throw("Instruction limit exceeded") }
+        vibe ins=program.code[vm.pc]
+        vm.pc=vm.pc+1
+        when ins.op=="HALT" { drop vm.output }
+        otherwise when ins.op=="CONST" { push(vm.stack,ins.arg) }
+        otherwise when ins.op=="LOAD" {
+            when !contains(keys(vm.vars),ins.arg) { throw("Undefined variable: "+ins.arg) }
+            push(vm.stack,vm.vars[ins.arg])
+        } otherwise when ins.op=="STORE" { vm.vars[ins.arg]=pop_value(vm) }
+        otherwise when ins.op=="NEG" { push(vm.stack,0-pop_value(vm)) }
+        otherwise when ins.op=="BIN" {
+            vibe b=pop_value(vm)
+            vibe a=pop_value(vm)
+            push(vm.stack,binary(ins.arg,a,b))
+        } otherwise when ins.op=="PRINT" { push(vm.output,pop_value(vm)) }
+        otherwise when ins.op=="JMP" { vm.pc=ins.arg }
+        otherwise when ins.op=="JZ" { when !pop_value(vm) { vm.pc=ins.arg } }
+        otherwise { throw("Unknown opcode") }
+    }
+    throw("Missing HALT or invalid jump")
+}
+ritual self_test() {
+    drop execute(compile("energy x = 2\nrepeat 3 { x = x + 2 }\nwhen x == 8 { kaboom x } otherwise { kaboom 0 }"))==[8] && execute(compile("kaboom 2+3*4"))==[14]
+}
+ritual main(a) {
+    when headcount(a)==0 { drop "Kazoom 0.1.0-dev: run FILE | compile FILE OUTPUT | exec FILE | test" }
+    when a[0]=="test" { when !self_test() { throw("Tests failed") }; drop "Tests passed" }
+    when headcount(a)<2 { throw("Missing input file") }
+    when a[0]=="compile" {
+        when headcount(a)!=3 { throw("Usage: compile FILE OUTPUT") }
+        write_file(a[2],json_stringify(compile(read_file(a[1]))))
+        drop "Compiled "+a[2]
+    }
+    vibe result=[]
+    when a[0]=="run" { result=execute(compile(read_file(a[1]))) }
+    otherwise when a[0]=="exec" { result=execute(json_parse(read_file(a[1]))) }
+    otherwise { throw("Unknown command") }
+    vibe i=0
+    grind i<headcount(result) { spill result[i]; i=i+1 }
+    drop ""
+}
+when program_is_entry() { spill main(program_args()) }
