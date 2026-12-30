@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -eu
+root="$HOME/.kzvm"
+mkdir -p "$root/bin" "$root/versions"
+cat > "$root/bin/kzvm" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+root="$HOME/.kzvm"
+repo=https://github.com/Reaccionador2Jeje/Kazoom
+api=https://api.github.com/repos/Reaccionador2Jeje/Kazoom
+cmd="${1:-help}"
+v="${2:-latest}"
+resolve() {
+ if [ "$v" = latest ]; then
+ v=$(curl -fsSL "$api/releases/latest" | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' | head -1)
+ fi
+ [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]] || { echo "Invalid or unavailable version" >&2; exit 1; }
+}
+case "$cmd" in
+ install)
+ resolve
+ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+ curl -fsSL "$repo/releases/download/v$v/kazoom-$v.mgo" -o "$tmp/kazoom-$v.mgo"
+ curl -fsSL "$repo/releases/download/v$v/SHA256SUMS" -o "$tmp/SHA256SUMS"
+ (cd "$tmp"; grep -F "  kazoom-$v.mgo" SHA256SUMS | sha256sum -c -)
+ mkdir -p "$root/versions/$v"
+ cp "$tmp/kazoom-$v.mgo" "$root/versions/$v/main.mgo"
+ echo "$v" > "$root/current";;
+ use|default) resolve; test -f "$root/versions/$v/main.mgo"; echo "$v" > "$root/current";;
+ ls) ls -1 "$root/versions";;
+ ls-remote) curl -fsSL "$api/releases?per_page=100" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p';;
+ uninstall) resolve; if [ "$(cat "$root/current" 2>/dev/null || true)" = "$v" ]; then rm -f "$root/current"; fi; rm -rf "$root/versions/$v";;
+ doctor) command -v memingo || echo "Memingo missing"; cat "$root/current" 2>/dev/null || true;;
+ update) curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/Kazoom/main/docs/install.sh -o "$root/update.sh"; bash "$root/update.sh";;
+ *) echo "kzvm install|use|default|ls|ls-remote|uninstall|doctor|update";;
+esac
+EOF
+cat > "$root/bin/kazoom" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+root="$HOME/.kzvm"
+v=$(cat "$root/current") || { echo "Run kzvm install VERSION" >&2; exit 1; }
+exec memingo run "$root/versions/$v/main.mgo" "$@"
+EOF
+chmod +x "$root/bin/kzvm" "$root/bin/kazoom"
+for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
+ if [ -f "$rc" ] && ! grep -Fq '.kzvm/bin' "$rc"; then
+ printf '\nexport PATH="$HOME/.kzvm/bin:$PATH"\n' >> "$rc"
+ fi
+done
+echo 'Installed kzvm. Run: export PATH="$HOME/.kzvm/bin:$PATH"'
