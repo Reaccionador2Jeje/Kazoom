@@ -306,7 +306,7 @@ ritual binary(op,a,b) {
     throw("Unknown operator")
 }
 ritual pop_value(vm) {
-    when headcount(vm.stack)==0 { throw("Kazoom VM stack underflow at PC "+json_stringify(vm.pc-1)) }
+    when headcount(vm.stack)==0 { throw("Kazoom VM stack underflow at PC "+json_stringify(vm.pc-1)+" state="+json_stringify(vm)) }
     vibe n=headcount(vm.stack)-1
     vibe v=vm.stack[n]
     vm.stack=slice(vm.stack,0,n)
@@ -371,7 +371,8 @@ kzbranch6 = 1
 }
 when kzbranch6 == 0 && (ins.op=="NOT") {
 kzbranch6 = 1
- push(vm.stack,!pop_value(vm)) 
+ vibe operand=pop_value(vm)
+            push(vm.stack,!operand) 
 }
 when kzbranch6 == 0 && (ins.op=="ASSERT") {
 kzbranch6 = 1
@@ -379,7 +380,8 @@ kzbranch6 = 1
 }
 when kzbranch6 == 0 && (ins.op=="NEG") {
 kzbranch6 = 1
- push(vm.stack,0-pop_value(vm)) 
+ vibe operand=pop_value(vm)
+            push(vm.stack,0-operand) 
 }
 when kzbranch6 == 0 && (ins.op=="BIN") {
 kzbranch6 = 1
@@ -391,7 +393,8 @@ kzbranch6 = 1
 }
 when kzbranch6 == 0 && (ins.op=="PRINT") {
 kzbranch6 = 1
- push(vm.output,pop_value(vm)) 
+ vibe printed=pop_value(vm)
+            push(vm.output,printed) 
 }
 when kzbranch6 == 0 && (ins.op=="JMP") {
 kzbranch6 = 1
