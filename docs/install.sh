@@ -40,7 +40,30 @@ cat > "$root/bin/kazoom" <<'EOF'
 set -eu
 root="$HOME/.kzvm"
 v=$(cat "$root/current") || { echo "Run kzvm install VERSION" >&2; exit 1; }
-exec memingo run "$root/versions/$v/main.mgo" "$@"
+case "${1:-}" in
+ run|check|disasm|exec|compile)
+  cmd="$1"
+  if [ "$cmd" = compile ]; then
+   [ "$#" -eq 3 ] || { echo "Usage: kazoom compile FILE OUTPUT" >&2; exit 2; }
+  else
+   [ "$#" -eq 2 ] || { echo "Usage: kazoom $cmd FILE" >&2; exit 2; }
+  fi
+  input="$2"
+  [ -f "$input" ] || { echo "File not found: $input" >&2; exit 1; }
+  tmp=$(mktemp -d)
+  trap 'rm -rf -- "$tmp"' EXIT
+  cp -- "$root/versions/$v/main.mgo" "$tmp/main.mgo"
+  cp -- "$input" "$tmp/input.kz"
+  if [ "$cmd" = compile ]; then
+   memingo run "$tmp/main.mgo" compile input.kz output.kzb
+   test -f "$tmp/output.kzb"
+   cp -- "$tmp/output.kzb" "$3"
+  else
+   memingo run "$tmp/main.mgo" "$cmd" input.kz
+  fi
+  ;;
+ *) exec memingo run "$root/versions/$v/main.mgo" "$@";;
+esac
 EOF
 chmod +x "$root/bin/kzvm" "$root/bin/kazoom"
 for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
