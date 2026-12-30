@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kazoom — Programming language</title><style>
+*{box-sizing:border-box}body{margin:0;background:#fffdf4;color:#20232b;font:17px/1.65 system-ui,sans-serif}header{background:#ffdb38;border-bottom:3px solid #20232b}nav,main,footer{max-width:1080px;margin:auto;padding:20px}nav{display:flex;align-items:center;gap:20px;flex-wrap:wrap}nav strong{font-size:28px;font-style:italic;letter-spacing:-2px}nav a{color:inherit}button,a.cta{font:inherit;border:2px solid #20232b;background:white;color:#20232b;padding:8px 15px;cursor:pointer;text-decoration:none}button{margin-left:auto}.hero{padding:65px 0;display:grid;grid-template-columns:1fr 1fr;gap:35px;align-items:center}h1{font-size:clamp(40px,7vw,76px);line-height:1.05;letter-spacing:-3px;margin:0}h2{font-size:30px;border-bottom:3px solid #ffdb38}a.cta{display:inline-block;background:#ffdb38;box-shadow:4px 4px #20232b}pre{background:#182b48;color:#f8eaa3;padding:24px;overflow:auto;border-left:6px solid #e64a39;font:15px/1.7 monospace}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.grid article{border:2px solid #20232b;background:white;padding:18px}section{margin-bottom:48px}footer{border-top:2px solid #20232b}a{color:#174f9c}@media(max-width:700px){.hero,.grid{grid-template-columns:1fr}.hero{padding:30px 0}}
+</style></head><body><header><nav><strong>KAZOOM!</strong><a href="#start" data-es="Empezar" data-en="Get started">Empezar</a><a href="#reference" data-es="Sintaxis" data-en="Syntax">Sintaxis</a><a href="https://github.com/Reaccionador2Jeje/Kazoom">GitHub</a><button id="lang" type="button">English</button></nav></header><main>
+<section class="hero"><div><small>ATDEV · LANGUAGE PROJECT</small><h1 data-es="¡Programa con energía!" data-en="Code with energy!">¡Programa con energía!</h1><p data-es="Un lenguaje de programación experimental inspirado en las aventuras de héroes y villanos. Construido con Memingo." data-en="An experimental programming language inspired by hero and villain adventures. Built with Memingo.">Un lenguaje de programación experimental inspirado en las aventuras de héroes y villanos. Construido con Memingo.</p><a class="cta" href="#start" data-es="Aprender Kazoom" data-en="Learn Kazoom">Aprender Kazoom</a></div><pre>energy kazoom = 100
+repeat 5 {
+  kazoom = kazoom + 20
+}
+when kazoom >= 200 {
+  kaboom "Power unlocked!"
+} otherwise {
+  kaboom "Not enough energy"
+}</pre></section>
+<section><h2 data-es="El lenguaje" data-en="The language">El lenguaje</h2><div class="grid"><article><h3 data-es="Variables" data-en="Variables">Variables</h3><code>energy power = 100</code></article><article><h3 data-es="Control de flujo" data-en="Control flow">Control de flujo</h3><code>repeat 5 { ... }</code></article><article><h3>Bytecode</h3><p data-es="Compilador y máquina virtual experimental KZB1." data-en="Experimental KZB1 compiler and virtual machine.">Compilador y máquina virtual experimental KZB1.</p></article></div></section>
+<section id="start"><h2 data-es="Primeros pasos" data-en="Getting started">Primeros pasos</h2><p data-es="Kazoom está en desarrollo. El código fuente requiere Memingo. El gestor kzvm y los instaladores aún no están publicados." data-en="Kazoom is under development. The source requires Memingo. The kzvm manager and installers are not yet published.">Kazoom está en desarrollo. El código fuente requiere Memingo. El gestor kzvm y los instaladores aún no están publicados.</p><pre>git clone https://github.com/Reaccionador2Jeje/Kazoom.git
+cd Kazoom</pre><a href="https://github.com/Reaccionador2Jeje/Kazoom/blob/main/main.mgo" data-es="Consultar el compilador" data-en="View compiler source">Consultar el compilador</a></section>
+<section id="reference"><h2 data-es="Referencia inicial" data-en="Early reference">Referencia inicial</h2><pre>energy score = 10
+score = score + 5
+kaboom score
+when score > 10 {
+  kaboom "OK"
+}
+repeat 3 {
+  kaboom "Kazoom!"
+}</pre><p data-es="Sintaxis experimental; los ejemplos todavía requieren validación con el runtime." data-en="Experimental syntax; examples still require runtime validation.">Sintaxis experimental; los ejemplos todavía requieren validación con el runtime.</p></section>
+<section><h2 data-es="Próximamente" data-en="Roadmap">Próximamente</h2><p>kzvm · Visual Studio Code · Standard library · Playground</p></section></main><footer>AtDev · Kazoom <p data-es="Proyecto independiente de fans, no afiliado a SuperThings." data-en="Independent fan project, not affiliated with SuperThings.">Proyecto independiente de fans, no afiliado a SuperThings.</p></footer><script>
+const btn=document.getElementById('lang');function lang(l){document.documentElement.lang=l;document.querySelectorAll('[data-es]').forEach(e=>e.textContent=e.dataset[l]);btn.textContent=l==='es'?'English':'Español';try{localStorage.setItem('kazoom-lang',l)}catch(e){}}btn.onclick=()=>lang(document.documentElement.lang==='es'?'en':'es');try{lang(localStorage.getItem('kazoom-lang')==='en'?'en':'es')}catch(e){lang('es')}
+</script></body></html>
