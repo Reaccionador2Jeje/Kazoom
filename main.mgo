@@ -5,28 +5,52 @@ ritual tokens(src) {
     grind i < headcount(src) {
         vibe c = slice(src,i,i+1)
         i = i+1
-        when c==" " || c=="\t" { }
-        otherwise when c=="#" {
+        vibe kzbranch1 = false
+when !kzbranch1 && (c==" " || c=="\t") {
+kzbranch1 = true
+ 
+}
+when !kzbranch1 && (c=="#") {
+kzbranch1 = true
+
             grind i<headcount(src) && slice(src,i,i+1)!="\n" { i=i+1 }
-        } otherwise when c=="\"" {
+        
+}
+when !kzbranch1 && (c=="\"") {
+kzbranch1 = true
+
             vibe start=i
             grind i<headcount(src) && slice(src,i,i+1)!="\"" { i=i+1 }
             when i==headcount(src) { throw("Unterminated string") }
             push(out,{kind:"str",value:slice(src,start,i)})
             i=i+1
-        } otherwise when contains("0123456789",c) {
+        
+}
+when !kzbranch1 && (contains("0123456789",c)) {
+kzbranch1 = true
+
             vibe start=i-1
             grind i<headcount(src) && contains("0123456789",slice(src,i,i+1)) { i=i+1 }
             push(out,{kind:"num",value:json_parse(slice(src,start,i))})
-        } otherwise when contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_",c) {
+        
+}
+when !kzbranch1 && (contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_",c)) {
+kzbranch1 = true
+
             vibe start=i-1
             grind i<headcount(src) && contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789",slice(src,i,i+1)) { i=i+1 }
             push(out,{kind:"id",value:slice(src,start,i)})
-        } otherwise {
+        
+}
+when !kzbranch1 {
+kzbranch1 = true
+
             vibe op=c
             when i<headcount(src) && contains(["==","!=","<=",">=","&&","||"],c+slice(src,i,i+1)) { op=c+slice(src,i,i+1); i=i+1 }
             push(out,{kind:"op",value:op})
-        }
+        
+}
+
     }
     push(out,{kind:"eof",value:"<eof>"})
     drop out
@@ -57,14 +81,38 @@ ritual precedence(op) {
 }
 ritual expr(p,min) {
     vibe t=take(p)
-    when t.kind=="num" || t.kind=="str" { emit(p,"CONST",t.value) }
-    otherwise when t.value=="(" { expr(p,1); expect(p,")") }
-    otherwise when t.value=="-" { expr(p,6); emit(p,"NEG",0) }
-    otherwise when t.value=="true" { emit(p,"CONST",true) }
-    otherwise when t.value=="false" { emit(p,"CONST",false) }
-    otherwise when t.value=="!" { expr(p,6); emit(p,"NOT",0) }
-    otherwise when t.kind=="id" {
-        when peek(p)=="(" {
+    vibe kzbranch2 = false
+when !kzbranch2 && (t.kind=="num" || t.kind=="str") {
+kzbranch2 = true
+ emit(p,"CONST",t.value) 
+}
+when !kzbranch2 && (t.value=="(") {
+kzbranch2 = true
+ expr(p,1); expect(p,")") 
+}
+when !kzbranch2 && (t.value=="-") {
+kzbranch2 = true
+ expr(p,6); emit(p,"NEG",0) 
+}
+when !kzbranch2 && (t.value=="true") {
+kzbranch2 = true
+ emit(p,"CONST",true) 
+}
+when !kzbranch2 && (t.value=="false") {
+kzbranch2 = true
+ emit(p,"CONST",false) 
+}
+when !kzbranch2 && (t.value=="!") {
+kzbranch2 = true
+ expr(p,6); emit(p,"NOT",0) 
+}
+when !kzbranch2 && (t.kind=="id") {
+kzbranch2 = true
+
+        vibe kzbranch3 = false
+when !kzbranch3 && (peek(p)=="(") {
+kzbranch3 = true
+
             take(p)
             vibe argc=0
             when peek(p)!=")" {
@@ -74,9 +122,20 @@ ritual expr(p,min) {
             }
             expect(p,")")
             emit(p,"CALL",{name:t.value,argc:argc})
-        } otherwise { emit(p,"LOAD",t.value) }
-    }
-    otherwise { throw("Expected expression") }
+        
+}
+when !kzbranch3 {
+kzbranch3 = true
+ emit(p,"LOAD",t.value) 
+}
+
+    
+}
+when !kzbranch2 {
+kzbranch2 = true
+ throw("Expected expression") 
+}
+
     grind precedence(peek(p))>=min {
         vibe op=take(p).value
         expr(p,precedence(op)+1)
@@ -94,7 +153,10 @@ ritual block(p) {
 }
 ritual statement(p) {
     vibe t=take(p)
-    when t.value=="power" {
+    vibe kzbranch4 = false
+when !kzbranch4 && (t.value=="power") {
+kzbranch4 = true
+
         vibe name=take(p)
         when name.kind!="id" { throw("Expected function name") }
         expect(p,"(")
@@ -117,41 +179,78 @@ ritual statement(p) {
         emit(p,"CONST",0)
         emit(p,"RET",0)
         p.code[skip].arg=headcount(p.code)
-    } otherwise when t.value=="return" {
+    
+}
+when !kzbranch4 && (t.value=="return") {
+kzbranch4 = true
+
         expr(p,1)
         emit(p,"RET",0)
-    } otherwise when t.value=="energy" || t.value=="thing" {
+    
+}
+when !kzbranch4 && (t.value=="energy" || t.value=="thing") {
+kzbranch4 = true
+
         vibe name=take(p)
         when name.kind!="id" { throw("Expected variable name") }
         expect(p,"=")
         expr(p,1)
         emit(p,"STORE",name.value)
-    } otherwise when t.value=="kaboom" {
+    
+}
+when !kzbranch4 && (t.value=="kaboom") {
+kzbranch4 = true
+
         expr(p,1)
         emit(p,"PRINT",0)
-    } otherwise when t.value=="when" {
+    
+}
+when !kzbranch4 && (t.value=="when") {
+kzbranch4 = true
+
         expr(p,1)
         vibe jump=emit(p,"JZ",0)
         block(p)
         separators(p)
-        when peek(p)=="otherwise" {
+        vibe kzbranch5 = false
+when !kzbranch5 && (peek(p)=="otherwise") {
+kzbranch5 = true
+
             take(p)
             vibe end=emit(p,"JMP",0)
             p.code[jump].arg=headcount(p.code)
             block(p)
             p.code[end].arg=headcount(p.code)
-        } otherwise { p.code[jump].arg=headcount(p.code) }
-    } otherwise when t.value=="while" {
+        
+}
+when !kzbranch5 {
+kzbranch5 = true
+ p.code[jump].arg=headcount(p.code) 
+}
+
+    
+}
+when !kzbranch4 && (t.value=="while") {
+kzbranch4 = true
+
         vibe start=headcount(p.code)
         expr(p,1)
         vibe end=emit(p,"JZ",0)
         block(p)
         emit(p,"JMP",start)
         p.code[end].arg=headcount(p.code)
-    } otherwise when t.value=="assert" {
+    
+}
+when !kzbranch4 && (t.value=="assert") {
+kzbranch4 = true
+
         expr(p,1)
         emit(p,"ASSERT",0)
-    } otherwise when t.value=="repeat" {
+    
+}
+when !kzbranch4 && (t.value=="repeat") {
+kzbranch4 = true
+
         vibe name="@loop"+str(headcount(p.code))
         expr(p,1)
         emit(p,"STORE",name)
@@ -167,11 +266,21 @@ ritual statement(p) {
         emit(p,"STORE",name)
         emit(p,"JMP",start)
         p.code[end].arg=headcount(p.code)
-    } otherwise when t.kind=="id" {
+    
+}
+when !kzbranch4 && (t.kind=="id") {
+kzbranch4 = true
+
         expect(p,"=")
         expr(p,1)
         emit(p,"STORE",t.value)
-    } otherwise { throw("Unknown statement") }
+    
+}
+when !kzbranch4 {
+kzbranch4 = true
+ throw("Unknown statement") 
+}
+
 }
 ritual compile(src) {
     vibe p={tokens:tokens(src),pos:0,code:[],functions:{}}
@@ -211,8 +320,14 @@ ritual execute(program) {
         when vm.steps>1000000 { throw("Instruction limit exceeded") }
         vibe ins=program.code[vm.pc]
         vm.pc=vm.pc+1
-        when ins.op=="HALT" { drop vm.output }
-        otherwise when ins.op=="CALL" {
+        vibe kzbranch6 = false
+when !kzbranch6 && (ins.op=="HALT") {
+kzbranch6 = true
+ drop vm.output 
+}
+when !kzbranch6 && (ins.op=="CALL") {
+kzbranch6 = true
+
             when !contains(keys(program.functions),ins.arg.name) { throw("Unknown power: "+ins.arg.name) }
             vibe fn=program.functions[ins.arg.name]
             when headcount(fn.params)!=ins.arg.argc { throw("Wrong argument count") }
@@ -223,7 +338,11 @@ ritual execute(program) {
             push(vm.frames,{pc:vm.pc,vars:vm.vars,base:headcount(vm.stack)})
             vm.vars=locals
             vm.pc=fn.entry
-        } otherwise when ins.op=="RET" {
+        
+}
+when !kzbranch6 && (ins.op=="RET") {
+kzbranch6 = true
+
             when headcount(vm.frames)==0 { throw("Return outside power") }
             vibe value=pop_value(vm)
             vibe n=headcount(vm.frames)-1
@@ -233,22 +352,60 @@ ritual execute(program) {
             vm.pc=frame.pc
             vm.stack=slice(vm.stack,0,frame.base)
             push(vm.stack,value)
-        } otherwise when ins.op=="CONST" { push(vm.stack,ins.arg) }
-        otherwise when ins.op=="LOAD" {
+        
+}
+when !kzbranch6 && (ins.op=="CONST") {
+kzbranch6 = true
+ push(vm.stack,ins.arg) 
+}
+when !kzbranch6 && (ins.op=="LOAD") {
+kzbranch6 = true
+
             when !contains(keys(vm.vars),ins.arg) { throw("Undefined variable: "+ins.arg) }
             push(vm.stack,vm.vars[ins.arg])
-        } otherwise when ins.op=="STORE" { vm.vars[ins.arg]=pop_value(vm) }
-        otherwise when ins.op=="NOT" { push(vm.stack,!pop_value(vm)) }
-        otherwise when ins.op=="ASSERT" { when !pop_value(vm) { throw("Kazoom assertion failed") } }
-        otherwise when ins.op=="NEG" { push(vm.stack,0-pop_value(vm)) }
-        otherwise when ins.op=="BIN" {
+        
+}
+when !kzbranch6 && (ins.op=="STORE") {
+kzbranch6 = true
+ vm.vars[ins.arg]=pop_value(vm) 
+}
+when !kzbranch6 && (ins.op=="NOT") {
+kzbranch6 = true
+ push(vm.stack,!pop_value(vm)) 
+}
+when !kzbranch6 && (ins.op=="ASSERT") {
+kzbranch6 = true
+ when !pop_value(vm) { throw("Kazoom assertion failed") } 
+}
+when !kzbranch6 && (ins.op=="NEG") {
+kzbranch6 = true
+ push(vm.stack,0-pop_value(vm)) 
+}
+when !kzbranch6 && (ins.op=="BIN") {
+kzbranch6 = true
+
             vibe b=pop_value(vm)
             vibe a=pop_value(vm)
             push(vm.stack,binary(ins.arg,a,b))
-        } otherwise when ins.op=="PRINT" { push(vm.output,pop_value(vm)) }
-        otherwise when ins.op=="JMP" { vm.pc=ins.arg }
-        otherwise when ins.op=="JZ" { when !pop_value(vm) { vm.pc=ins.arg } }
-        otherwise { throw("Unknown opcode") }
+        
+}
+when !kzbranch6 && (ins.op=="PRINT") {
+kzbranch6 = true
+ push(vm.output,pop_value(vm)) 
+}
+when !kzbranch6 && (ins.op=="JMP") {
+kzbranch6 = true
+ vm.pc=ins.arg 
+}
+when !kzbranch6 && (ins.op=="JZ") {
+kzbranch6 = true
+ when !pop_value(vm) { vm.pc=ins.arg } 
+}
+when !kzbranch6 {
+kzbranch6 = true
+ throw("Unknown opcode") 
+}
+
     }
     throw("Missing HALT or invalid jump")
 }
@@ -268,9 +425,20 @@ ritual main(a) {
     when a[0]=="check" { compile(read_file(a[1])); drop "Syntax OK" }
     when a[0]=="disasm" { drop json_stringify(compile(read_file(a[1]))) }
     vibe result=[]
-    when a[0]=="run" { result=execute(compile(read_file(a[1]))) }
-    otherwise when a[0]=="exec" { result=execute(json_parse(read_file(a[1]))) }
-    otherwise { throw("Unknown command") }
+    vibe kzbranch7 = false
+when !kzbranch7 && (a[0]=="run") {
+kzbranch7 = true
+ result=execute(compile(read_file(a[1]))) 
+}
+when !kzbranch7 && (a[0]=="exec") {
+kzbranch7 = true
+ result=execute(json_parse(read_file(a[1]))) 
+}
+when !kzbranch7 {
+kzbranch7 = true
+ throw("Unknown command") 
+}
+
     vibe i=0
     grind i<headcount(result) { spill result[i]; i=i+1 }
     drop ""
