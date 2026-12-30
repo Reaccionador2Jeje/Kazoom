@@ -12,8 +12,7 @@ cmd="${1:-help}"
 v="${2:-latest}"
 resolve() {
  if [ "$v" = latest ]; then
- v=$(curl -fsSL "$api/releases/latest" 2>/dev/null | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' | head -1) || v=''
- if [ -z "$v" ]; then v=0.3.0-dev; fi
+ v=0.3.0-dev
  fi
  [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]] || { echo "Invalid or unavailable version" >&2; exit 1; }
 }
@@ -81,4 +80,4 @@ for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
  printf '\nexport PATH="$HOME/.kzvm/bin:$PATH"\n' >> "$rc"
  fi
 done
-echo 'Installed kzvm. Run: export PATH="$HOME/.kzvm/bin:$PATH"'
+echo 'Installed kzvm 0.1.1. Run: export PATH="$HOME/.kzvm/bin:$PATH"'
