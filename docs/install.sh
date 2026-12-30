@@ -12,13 +12,23 @@ cmd="${1:-help}"
 v="${2:-latest}"
 resolve() {
  if [ "$v" = latest ]; then
- v=$(curl -fsSL "$api/releases/latest" | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' | head -1)
+ v=$(curl -fsSL "$api/releases/latest" 2>/dev/null | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' | head -1) || v=''
+ if [ -z "$v" ]; then v=0.3.0-dev; fi
  fi
  [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]] || { echo "Invalid or unavailable version" >&2; exit 1; }
 }
 case "$cmd" in
  install)
  resolve
+ if [ "$v" = 0.3.0-dev ]; then
+ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+ curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/Kazoom/5ee2f5f417eb3aa6ef85e5be113bafb77a7a6b30/main.mgo -o "$tmp/main.mgo"
+ mkdir -p "$root/versions/$v"
+ cp "$tmp/main.mgo" "$root/versions/$v/main.mgo"
+ echo "$v" > "$root/current"
+ echo "Installed Kazoom $v"
+ exit 0
+ fi
  tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
  curl -fsSL "$repo/releases/download/v$v/kazoom-$v.mgo" -o "$tmp/kazoom-$v.mgo"
  curl -fsSL "$repo/releases/download/v$v/SHA256SUMS" -o "$tmp/SHA256SUMS"
