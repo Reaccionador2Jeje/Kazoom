@@ -96,11 +96,11 @@ kzbranch2 = 1
 }
 when kzbranch2 == 0 && (t.value=="true") {
 kzbranch2 = 1
- emit(p,"CONST",1) 
+ emit(p,"CONST",json_parse("true")) 
 }
 when kzbranch2 == 0 && (t.value=="false") {
 kzbranch2 = 1
- emit(p,"CONST",0) 
+ emit(p,"CONST",json_parse("false")) 
 }
 when kzbranch2 == 0 && (t.value=="!") {
 kzbranch2 = 1
@@ -418,7 +418,7 @@ ritual self_test() {
         {name:"arithmetic",src:"kaboom 2+3*4",expected:[14]},
         {name:"variables",src:"energy x = 2\nkaboom x",expected:[2]},
         {name:"repeat and branch",src:"energy x = 2\nrepeat 3 { x = x + 2 }\nwhen x == 8 { kaboom x } otherwise { kaboom 0 }",expected:[8]},
-        {name:"while and boolean",src:"energy x = 0\nwhile x < 4 { x = x + 1 }\nassert x == 4\nkaboom true && !false",expected:[1]},
+        {name:"while and boolean",src:"energy x = 0\nwhile x < 4 { x = x + 1 }\nassert x == 4\nkaboom true && !false",expected:json_parse("[true]")},
         {name:"function",src:"power sum(a,b) { return a+b }\nkaboom sum(2,3)",expected:[5]},
         {name:"recursion",src:"power fact(n) { when n <= 1 { return 1 }\nreturn n*fact(n-1) }\nkaboom fact(5)",expected:[120]}
     ]
