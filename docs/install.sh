@@ -21,7 +21,7 @@ case "$cmd" in
  resolve
  if [ "$v" = 0.3.0-dev ] || [ "$v" = 0.4.0-dev ]; then
  snapshot=5ee2f5f417eb3aa6ef85e5be113bafb77a7a6b30
- if [ "$v" = 0.4.0-dev ]; then snapshot=74a736f1c62f94b82db85e5a73980b31e029917b; fi
+ if [ "$v" = 0.4.0-dev ]; then snapshot=da88da3c015274633fb6c77bc4ec65b6570fed51; fi
  tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
  curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/Kazoom/$snapshot/main.mgo -o "$tmp/main.mgo"
  mkdir -p "$root/versions/$v"
