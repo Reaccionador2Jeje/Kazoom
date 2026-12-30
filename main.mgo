@@ -418,8 +418,8 @@ when kzbranch6 == 0 && (ins.op=="INDEX") {
     kzbranch6=1
     vibe idx=pop_value(vm)
     vibe items=pop_value(vm)
-    when whatkind(idx)=="string" { when !contains(keys(items),idx) { throw("Unknown dictionary key: "+idx) } }
-    when whatkind(idx)!="string" { when idx<0 || idx>=headcount(items) { throw("Index out of bounds") } }
+    when slice(json_stringify(idx),0,1)=="\"" { when !contains(keys(items),idx) { throw("Unknown dictionary key: "+idx) } }
+    when slice(json_stringify(idx),0,1)!="\"" { when idx<0 || idx>=headcount(items) { throw("Index out of bounds") } }
     push(vm.stack,items[idx])
 }
 when kzbranch6 == 0 && (ins.op=="CONST") {
