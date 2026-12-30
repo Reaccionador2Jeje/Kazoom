@@ -1,4 +1,4 @@
-# Kazoom 0.2.0-dev — compiler and stack VM
+# Kazoom 0.3.0-dev — compiler and stack VM
 ritual tokens(src) {
     vibe out = []
     vibe i = 0
@@ -63,7 +63,19 @@ ritual expr(p,min) {
     otherwise when t.value=="true" { emit(p,"CONST",true) }
     otherwise when t.value=="false" { emit(p,"CONST",false) }
     otherwise when t.value=="!" { expr(p,6); emit(p,"NOT",0) }
-    otherwise when t.kind=="id" { emit(p,"LOAD",t.value) }
+    otherwise when t.kind=="id" {
+        when peek(p)=="(" {
+            take(p)
+            vibe argc=0
+            when peek(p)!=")" {
+                expr(p,1)
+                argc=argc+1
+                grind peek(p)=="," { take(p); expr(p,1); argc=argc+1 }
+            }
+            expect(p,")")
+            emit(p,"CALL",{name:t.value,argc:argc})
+        } otherwise { emit(p,"LOAD",t.value) }
+    }
     otherwise { throw("Expected expression") }
     grind precedence(peek(p))>=min {
         vibe op=take(p).value
@@ -82,7 +94,33 @@ ritual block(p) {
 }
 ritual statement(p) {
     vibe t=take(p)
-    when t.value=="energy" || t.value=="thing" {
+    when t.value=="power" {
+        vibe name=take(p)
+        when name.kind!="id" { throw("Expected function name") }
+        expect(p,"(")
+        vibe params=[]
+        when peek(p)!=")" {
+            vibe param=take(p)
+            when param.kind!="id" { throw("Expected parameter") }
+            push(params,param.value)
+            grind peek(p)=="," {
+                take(p)
+                param=take(p)
+                when param.kind!="id" { throw("Expected parameter") }
+                push(params,param.value)
+            }
+        }
+        expect(p,")")
+        vibe skip=emit(p,"JMP",0)
+        p.functions[name.value]={entry:headcount(p.code),params:params}
+        block(p)
+        emit(p,"CONST",0)
+        emit(p,"RET",0)
+        p.code[skip].arg=headcount(p.code)
+    } otherwise when t.value=="return" {
+        expr(p,1)
+        emit(p,"RET",0)
+    } otherwise when t.value=="energy" || t.value=="thing" {
         vibe name=take(p)
         when name.kind!="id" { throw("Expected variable name") }
         expect(p,"=")
@@ -136,11 +174,11 @@ ritual statement(p) {
     } otherwise { throw("Unknown statement") }
 }
 ritual compile(src) {
-    vibe p={tokens:tokens(src),pos:0,code:[]}
+    vibe p={tokens:tokens(src),pos:0,code:[],functions:{}}
     separators(p)
     grind peek(p)!="<eof>" { statement(p); separators(p) }
     emit(p,"HALT",0)
-    drop {format:"KZB1",code:p.code}
+    drop {format:"KZB1",code:p.code,functions:p.functions}
 }
 ritual binary(op,a,b) {
     when op=="&&" { drop a && b }
@@ -167,14 +205,35 @@ ritual pop_value(vm) {
 }
 ritual execute(program) {
     when program.format!="KZB1" { throw("Invalid bytecode format") }
-    vibe vm={stack:[],vars:{},pc:0,output:[],steps:0}
+    vibe vm={stack:[],vars:{},pc:0,output:[],steps:0,frames:[]}
     grind vm.pc>=0 && vm.pc<headcount(program.code) {
         vm.steps=vm.steps+1
         when vm.steps>1000000 { throw("Instruction limit exceeded") }
         vibe ins=program.code[vm.pc]
         vm.pc=vm.pc+1
         when ins.op=="HALT" { drop vm.output }
-        otherwise when ins.op=="CONST" { push(vm.stack,ins.arg) }
+        otherwise when ins.op=="CALL" {
+            when !contains(keys(program.functions),ins.arg.name) { throw("Unknown power: "+ins.arg.name) }
+            vibe fn=program.functions[ins.arg.name]
+            when headcount(fn.params)!=ins.arg.argc { throw("Wrong argument count") }
+            when headcount(vm.frames)>=256 { throw("Call depth exceeded") }
+            vibe locals={}
+            vibe i=ins.arg.argc
+            grind i>0 { i=i-1; locals[fn.params[i]]=pop_value(vm) }
+            push(vm.frames,{pc:vm.pc,vars:vm.vars,base:headcount(vm.stack)})
+            vm.vars=locals
+            vm.pc=fn.entry
+        } otherwise when ins.op=="RET" {
+            when headcount(vm.frames)==0 { throw("Return outside power") }
+            vibe value=pop_value(vm)
+            vibe n=headcount(vm.frames)-1
+            vibe frame=vm.frames[n]
+            vm.frames=slice(vm.frames,0,n)
+            vm.vars=frame.vars
+            vm.pc=frame.pc
+            vm.stack=slice(vm.stack,0,frame.base)
+            push(vm.stack,value)
+        } otherwise when ins.op=="CONST" { push(vm.stack,ins.arg) }
         otherwise when ins.op=="LOAD" {
             when !contains(keys(vm.vars),ins.arg) { throw("Undefined variable: "+ins.arg) }
             push(vm.stack,vm.vars[ins.arg])
@@ -194,11 +253,11 @@ ritual execute(program) {
     throw("Missing HALT or invalid jump")
 }
 ritual self_test() {
-    drop execute(compile("energy x = 2\nrepeat 3 { x = x + 2 }\nwhen x == 8 { kaboom x } otherwise { kaboom 0 }"))==[8] && execute(compile("kaboom 2+3*4"))==[14] && execute(compile("energy x = 0\nwhile x < 4 { x = x + 1 }\nassert x == 4\nkaboom true && !false"))==[true]
+    drop execute(compile("energy x = 2\nrepeat 3 { x = x + 2 }\nwhen x == 8 { kaboom x } otherwise { kaboom 0 }"))==[8] && execute(compile("kaboom 2+3*4"))==[14] && execute(compile("energy x = 0\nwhile x < 4 { x = x + 1 }\nassert x == 4\nkaboom true && !false"))==[true] && execute(compile("power sum(a,b) { return a+b }\nkaboom sum(2,3)"))==[5] && execute(compile("power fact(n) { when n <= 1 { return 1 }\nreturn n*fact(n-1) }\nkaboom fact(5)"))==[120]
 }
 ritual main(a) {
-    when headcount(a)==0 { drop "Kazoom 0.2.0-dev: run FILE | compile FILE OUTPUT | exec FILE | check FILE | disasm FILE | version | test" }
-    when a[0]=="version" || a[0]=="--version" { drop "Kazoom 0.2.0-dev" }
+    when headcount(a)==0 { drop "Kazoom 0.3.0-dev: run FILE | compile FILE OUTPUT | exec FILE | check FILE | disasm FILE | version | test" }
+    when a[0]=="version" || a[0]=="--version" { drop "Kazoom 0.3.0-dev" }
     when a[0]=="test" { when !self_test() { throw("Tests failed") }; drop "Tests passed" }
     when headcount(a)<2 { throw("Missing input file") }
     when a[0]=="compile" {
