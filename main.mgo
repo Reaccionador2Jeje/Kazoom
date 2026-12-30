@@ -306,7 +306,7 @@ ritual binary(op,a,b) {
     throw("Unknown operator")
 }
 ritual pop_value(vm) {
-    when headcount(vm.stack)==0 { throw("Stack underflow") }
+    when headcount(vm.stack)==0 { throw("Kazoom VM stack underflow at PC "+json_stringify(vm.pc-1)) }
     vibe n=headcount(vm.stack)-1
     vibe v=vm.stack[n]
     vm.stack=slice(vm.stack,0,n)
@@ -410,7 +410,28 @@ kzbranch6 = 1
     throw("Missing HALT or invalid jump")
 }
 ritual self_test() {
-    drop execute(compile("energy x = 2\nrepeat 3 { x = x + 2 }\nwhen x == 8 { kaboom x } otherwise { kaboom 0 }"))==[8] && execute(compile("kaboom 2+3*4"))==[14] && execute(compile("energy x = 0\nwhile x < 4 { x = x + 1 }\nassert x == 4\nkaboom true && !false"))==[1] && execute(compile("power sum(a,b) { return a+b }\nkaboom sum(2,3)"))==[5] && execute(compile("power fact(n) { when n <= 1 { return 1 }\nreturn n*fact(n-1) }\nkaboom fact(5)"))==[120]
+    vibe cases=[
+        {name:"literal",src:"kaboom 7",expected:[7]},
+        {name:"arithmetic",src:"kaboom 2+3*4",expected:[14]},
+        {name:"variables",src:"energy x = 2\nkaboom x",expected:[2]},
+        {name:"repeat and branch",src:"energy x = 2\nrepeat 3 { x = x + 2 }\nwhen x == 8 { kaboom x } otherwise { kaboom 0 }",expected:[8]},
+        {name:"while and boolean",src:"energy x = 0\nwhile x < 4 { x = x + 1 }\nassert x == 4\nkaboom true && !false",expected:[1]},
+        {name:"function",src:"power sum(a,b) { return a+b }\nkaboom sum(2,3)",expected:[5]},
+        {name:"recursion",src:"power fact(n) { when n <= 1 { return 1 }\nreturn n*fact(n-1) }\nkaboom fact(5)",expected:[120]}
+    ]
+    vibe i=0
+    grind i<headcount(cases) {
+        vibe test=cases[i]
+        spill "TEST "+test.name+" compile"
+        vibe program=compile(test.src)
+        spill json_stringify(program)
+        spill "TEST "+test.name+" execute"
+        vibe actual=execute(program)
+        when json_stringify(actual)!=json_stringify(test.expected) { throw("Test failed: "+test.name+" got "+json_stringify(actual)) }
+        spill "PASS "+test.name
+        i=i+1
+    }
+    drop 1
 }
 ritual main(a) {
     when headcount(a)==0 { drop "Kazoom 0.3.0-dev: run FILE | compile FILE OUTPUT | exec FILE | check FILE | disasm FILE | version | test" }
