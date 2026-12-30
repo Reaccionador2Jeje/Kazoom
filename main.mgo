@@ -1,4 +1,4 @@
-# Kazoom 0.1.0-dev — compiler and stack VM
+# Kazoom 0.2.0-dev — compiler and stack VM
 ritual tokens(src) {
     vibe out = []
     vibe i = 0
@@ -24,7 +24,7 @@ ritual tokens(src) {
             push(out,{kind:"id",value:slice(src,start,i)})
         } otherwise {
             vibe op=c
-            when i<headcount(src) && contains(["==","!=","<=",">="],c+slice(src,i,i+1)) { op=c+slice(src,i,i+1); i=i+1 }
+            when i<headcount(src) && contains(["==","!=","<=",">=","&&","||"],c+slice(src,i,i+1)) { op=c+slice(src,i,i+1); i=i+1 }
             push(out,{kind:"op",value:op})
         }
     }
@@ -48,16 +48,21 @@ ritual emit(p,op,arg) {
     drop n
 }
 ritual precedence(op) {
-    when contains(["==","!=","<",">","<=",">="],op) { drop 1 }
-    when contains(["+","-"],op) { drop 2 }
-    when contains(["*","/","%"],op) { drop 3 }
+    when op=="||" { drop 1 }
+    when op=="&&" { drop 2 }
+    when contains(["==","!=","<",">","<=",">="],op) { drop 3 }
+    when contains(["+","-"],op) { drop 4 }
+    when contains(["*","/","%"],op) { drop 5 }
     drop 0
 }
 ritual expr(p,min) {
     vibe t=take(p)
     when t.kind=="num" || t.kind=="str" { emit(p,"CONST",t.value) }
     otherwise when t.value=="(" { expr(p,1); expect(p,")") }
-    otherwise when t.value=="-" { expr(p,4); emit(p,"NEG",0) }
+    otherwise when t.value=="-" { expr(p,6); emit(p,"NEG",0) }
+    otherwise when t.value=="true" { emit(p,"CONST",true) }
+    otherwise when t.value=="false" { emit(p,"CONST",false) }
+    otherwise when t.value=="!" { expr(p,6); emit(p,"NOT",0) }
     otherwise when t.kind=="id" { emit(p,"LOAD",t.value) }
     otherwise { throw("Expected expression") }
     grind precedence(peek(p))>=min {
@@ -98,6 +103,16 @@ ritual statement(p) {
             block(p)
             p.code[end].arg=headcount(p.code)
         } otherwise { p.code[jump].arg=headcount(p.code) }
+    } otherwise when t.value=="while" {
+        vibe start=headcount(p.code)
+        expr(p,1)
+        vibe end=emit(p,"JZ",0)
+        block(p)
+        emit(p,"JMP",start)
+        p.code[end].arg=headcount(p.code)
+    } otherwise when t.value=="assert" {
+        expr(p,1)
+        emit(p,"ASSERT",0)
     } otherwise when t.value=="repeat" {
         vibe name="@loop"+str(headcount(p.code))
         expr(p,1)
@@ -128,6 +143,8 @@ ritual compile(src) {
     drop {format:"KZB1",code:p.code}
 }
 ritual binary(op,a,b) {
+    when op=="&&" { drop a && b }
+    when op=="||" { drop a || b }
     when op=="+" { drop a+b }
     when op=="-" { drop a-b }
     when op=="*" { drop a*b }
@@ -162,6 +179,8 @@ ritual execute(program) {
             when !contains(keys(vm.vars),ins.arg) { throw("Undefined variable: "+ins.arg) }
             push(vm.stack,vm.vars[ins.arg])
         } otherwise when ins.op=="STORE" { vm.vars[ins.arg]=pop_value(vm) }
+        otherwise when ins.op=="NOT" { push(vm.stack,!pop_value(vm)) }
+        otherwise when ins.op=="ASSERT" { when !pop_value(vm) { throw("Kazoom assertion failed") } }
         otherwise when ins.op=="NEG" { push(vm.stack,0-pop_value(vm)) }
         otherwise when ins.op=="BIN" {
             vibe b=pop_value(vm)
@@ -175,10 +194,11 @@ ritual execute(program) {
     throw("Missing HALT or invalid jump")
 }
 ritual self_test() {
-    drop execute(compile("energy x = 2\nrepeat 3 { x = x + 2 }\nwhen x == 8 { kaboom x } otherwise { kaboom 0 }"))==[8] && execute(compile("kaboom 2+3*4"))==[14]
+    drop execute(compile("energy x = 2\nrepeat 3 { x = x + 2 }\nwhen x == 8 { kaboom x } otherwise { kaboom 0 }"))==[8] && execute(compile("kaboom 2+3*4"))==[14] && execute(compile("energy x = 0\nwhile x < 4 { x = x + 1 }\nassert x == 4\nkaboom true && !false"))==[true]
 }
 ritual main(a) {
-    when headcount(a)==0 { drop "Kazoom 0.1.0-dev: run FILE | compile FILE OUTPUT | exec FILE | test" }
+    when headcount(a)==0 { drop "Kazoom 0.2.0-dev: run FILE | compile FILE OUTPUT | exec FILE | check FILE | disasm FILE | version | test" }
+    when a[0]=="version" || a[0]=="--version" { drop "Kazoom 0.2.0-dev" }
     when a[0]=="test" { when !self_test() { throw("Tests failed") }; drop "Tests passed" }
     when headcount(a)<2 { throw("Missing input file") }
     when a[0]=="compile" {
@@ -186,6 +206,8 @@ ritual main(a) {
         write_file(a[2],json_stringify(compile(read_file(a[1]))))
         drop "Compiled "+a[2]
     }
+    when a[0]=="check" { compile(read_file(a[1])); drop "Syntax OK" }
+    when a[0]=="disasm" { drop json_stringify(compile(read_file(a[1]))) }
     vibe result=[]
     when a[0]=="run" { result=execute(compile(read_file(a[1]))) }
     otherwise when a[0]=="exec" { result=execute(json_parse(read_file(a[1]))) }
